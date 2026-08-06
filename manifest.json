@@ -1,0 +1,8 @@
+{
+  "domain": "mppt_b2b_ctrl",
+  "name": "MPPT as B2B",
+  "codeowners": [],
+  "documentation": "https://github.com/Kurs270/calc_mppt_as_b2b",
+  "iot_class": "local_push",
+   "version": "1.0"
+}

@@ -1,0 +1,3 @@
+mppt_b2b_ctrl:
+  name: mppt b2b control
+  description: calc and control victron mppt as b2b charger

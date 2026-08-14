@@ -33,6 +33,8 @@ async def async_setup(hass: HomeAssistant, entry) -> bool:
     async def async_handle_calc_mppt(call: ServiceCall):
         """Handle the send service call."""
 
+        target_current = 0.0
+
         try:
             batt_current = float(hass.states.get("sensor.battery_current").state)
             b2b_current_state = hass.states.get("sensor.mppt_b2b_current")
@@ -40,18 +42,35 @@ async def async_setup(hass: HomeAssistant, entry) -> bool:
                 "input_number.b2b_current_setpoint"
             )
             old_state = hass.states.get("input_boolean.mppt_b2b").state
+            min_cell_voltage_24 = float(hass.states.get("sensor.min_cell_voltage").state)
+            min_cell_voltage_12 = float(hass.states.get("sensor.main_batt_min_cell_voltage").state)
+            max_cell_voltage_24 = float(hass.states.get("sensor.max_cell_voltage").state)
+            max_cell_voltage_12 = float(hass.states.get("sensor.main_batt_max_cell_voltage").state)
         except:
             _LOGGER.warning("entity not existing, falling back to debug entity")
             batt_current = float(hass.states.get("input_number.batterycurrent").state)
             b2b_current_state = hass.states.get("input_number.b2bcurrent")
             b2b_current_setpoint_state = hass.states.get("input_number.b2bcurrent")
             old_state = hass.states.get("input_boolean.mppt_b2b").state
-
+            min_cell_voltage_24 = 3.2
+            min_cell_voltage_12 = 3.2
+            max_cell_voltage_24 = 3.2
+            max_cell_voltage_12 = 3.2
         try:
             # input current * output current / 24 * 12 / efficency
             b2b_current = float(b2b_current_state.state) / 1.9
         except ValueError:
             b2b_current = 0
+
+        # try to balance cell voltages between 24V and 12V batteries
+        try:
+            if min_cell_voltage_24 > max_cell_voltage_12:
+                target_current = -0.5
+            elif max_cell_voltage_24 < min_cell_voltage_12:
+                target_current = 0.5
+        except ValueError:
+            target_current = 0
+
 
         _LOGGER.info("battery current %f", batt_current)
         _LOGGER.info("b2b current %f", b2b_current)
@@ -61,6 +80,7 @@ async def async_setup(hass: HomeAssistant, entry) -> bool:
         except ValueError:
             old_current = 0
 
+        batt_current -= target_current
         if batt_current > ADJUSTMENT_THRESHOLD:
             # battery is being charged, excess solar current avail, so raise b2b current
             b2b_current += batt_current * ADJUSTMENT_STEP
